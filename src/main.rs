@@ -1,6 +1,5 @@
 // linefold-insights: the mistakes your coding agents keep repeating, across Claude Code and Codex, and the rules that stop them.
 mod html;
-mod icons;
 mod scan;
 mod store;
 
@@ -16,21 +15,29 @@ fn id_of(sig: &str) -> String {
     format!("{:06x}", h & 0xffffff)
 }
 
-struct Finding { id: String, sig: String, count: usize, sessions: BTreeSet<PathBuf>, sources: BTreeSet<&'static str>, last: i64, samples: Vec<String> }
+/// A signature repeated in two or more sessions within the window. `hits`: each occurrence's session and time; `first_ever`:
+/// its earliest occurrence in the whole index, so "new" means new to this machine, not just to the window.
+struct Finding { id: String, sig: String, count: usize, sessions: BTreeSet<PathBuf>, sources: BTreeSet<&'static str>, first: i64, last: i64,
+    first_ever: i64, samples: Vec<String>, hits: Vec<(PathBuf, i64)> }
 
 fn findings(index: &store::Index, since: i64) -> Vec<Finding> {
     let mut by: HashMap<&str, Finding> = HashMap::new();
+    let mut first_ever: HashMap<&str, i64> = HashMap::new();
     for (path, e) in &index.files {
-        for o in e.occ.iter().filter(|o| o.ts >= since) {
+        for o in &e.occ {
+            if o.ts > 0 { let t = first_ever.entry(&o.sig).or_insert(o.ts); *t = (*t).min(o.ts) } // 0: the line had no timestamp
+            if o.ts < since { continue }
             let f = by.entry(&o.sig).or_insert_with(|| Finding { id: id_of(&o.sig), sig: o.sig.clone(), count: 0, sessions: BTreeSet::new(),
-                sources: BTreeSet::new(), last: 0, samples: Vec::new() });
+                sources: BTreeSet::new(), first: i64::MAX, last: 0, first_ever: 0, samples: Vec::new(), hits: Vec::new() });
             f.count += 1;
             f.sessions.insert(path.clone());
             f.sources.insert(e.source.label());
-            f.last = f.last.max(o.ts);
+            (f.first, f.last) = (f.first.min(o.ts), f.last.max(o.ts));
+            f.hits.push((path.clone(), o.ts));
             if f.samples.len() < 3 && !f.samples.contains(&o.sample) { f.samples.push(o.sample.clone()) }
         }
     }
+    for f in by.values_mut() { f.first_ever = first_ever.get(f.sig.as_str()).copied().unwrap_or(f.first) }
     let mut out: Vec<_> = by.into_values().filter(|f| f.sessions.len() >= 2).collect();
     out.sort_by(|a, b| b.sessions.len().cmp(&a.sessions.len()).then(b.count.cmp(&a.count)).then(a.sig.cmp(&b.sig)));
     out

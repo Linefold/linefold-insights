@@ -23,6 +23,13 @@ An occurrence's error text with the parts that vary (paths, numbers, ids) masked
 A signature with occurrences in two or more sessions in the window. It's what the report lists.
 _Avoid_: insight (in Linefold, an Insights report is the app's model-written report), issue, pattern
 
+**Priority**:
+How much a finding hurts, from the share of the window's sessions it broke: Urgent, High, Medium or Low, one lower when it has not happened this week.
+
+**Status**:
+Where a finding stands: **New** (first seen on this machine this week), **Repeating** (seen this week, or back after its rule), **Quiet** (not seen this week), **Rule added** (no repeats since its rule).
+_Avoid_: state, stage
+
 **Rule**:
 A line of guidance written into the project's AGENTS.md to stop a finding. It remembers its signature and when it was added.
 _Avoid_: guidance (the Linefold app's word for the team-wide version, **Agent guidance**)
@@ -34,5 +41,5 @@ An occurrence of a rule's signature after the rule was added. "0 repeats since" 
 
 - A **Session** has one **Source** and zero or more **Occurrences**.
 - **Occurrences** with the same **Signature** in two or more **Sessions** make a **Finding**.
-- A **Rule** is added for one **Finding**. Its **Repeats** are counted from then on.
+- A **Rule** is added for one **Finding**. Its **Repeats** are counted from then on, and decide whether the finding's **Status** is Rule added or Repeating.
 - In the Linefold app, a **Rule** shared with a team becomes **Agent guidance**.
