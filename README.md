@@ -3,8 +3,7 @@
 The mistakes your coding agents keep repeating, across Claude Code and Codex, and the rules that stop them.
 
 ```sh
-cargo install --path .      # npm with prebuilt binaries comes later
-linefold-insights           # report: last 30 days
+npx @linefold/insights      # report: last 30 days (or npm i -g @linefold/insights, then linefold-insights)
 linefold-insights explain 9ab8a0                  # draft a rule with your own claude / codex CLI
 linefold-insights apply 9ab8a0 "Check pwd before cd into app/"   # writes ./AGENTS.md
 ```

@@ -1,0 +1,76 @@
+# Builds linefold-insights for five platforms and packs @linefold/insights + @linefold/insights-<platform>-<arch>.
+# Manual only (Actions tab → release → Run workflow, or gh):
+#   gh workflow run release -R Linefold/linefold-insights -f version=0.1.0                  # build + pack + test, publish nothing
+#   gh workflow run release -R Linefold/linefold-insights -f version=0.1.0 -f publish=true  # …and publish on npm
+# Published by npm's trusted publishing (OIDC: this workflow is each package's trusted publisher on npmjs.com; no token
+# secret), as @linefold/cli is. The repository is private, so npm makes no provenance statement.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version (must match Cargo.toml)", required: true }
+      publish: { description: "Publish on npm", type: boolean, default: false }
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { key: darwin-arm64, target: aarch64-apple-darwin,       os: macos-14 }
+          - { key: darwin-x64,   target: x86_64-apple-darwin,        os: macos-14 }
+          - { key: linux-x64,    target: x86_64-unknown-linux-musl,  os: ubuntu-latest }
+          - { key: linux-arm64,  target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { key: win32-x64,    target: x86_64-pc-windows-msvc,     os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version matches Cargo.toml
+        shell: bash
+        run: grep -q "^version = \"${{ inputs.version }}\"" Cargo.toml || { echo "Cargo.toml's version is not ${{ inputs.version }}"; exit 1; }
+      - run: rustup target add ${{ matrix.target }}
+      - if: contains(matrix.target, 'musl')
+        run: sudo apt-get update -q && sudo apt-get install -yq musl-tools
+      - run: cargo test --release
+        if: matrix.key != 'darwin-x64' # cross-compiled on an arm64 runner: built, not run
+      - run: cargo build --release --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.key }}
+          path: target/${{ matrix.target }}/release/linefold-insights${{ startsWith(matrix.key, 'win32') && '.exe' || '' }}
+          if-no-files-found: error
+
+  pack:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm's trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, registry-url: https://registry.npmjs.org }
+      - uses: actions/download-artifact@v4
+        with: { path: binaries }
+      - run: node npm/pack.mjs "${{ inputs.version }}" binaries dist
+      - name: Pack every package
+        run: for d in dist/*/; do (cd "$d" && npm pack --pack-destination ..); done && ls -la dist/*.tgz
+      - name: Installed from the tarballs, npx runs it
+        run: |
+          mkdir try && cd try && npm init -y >/dev/null
+          npm install ../dist/linefold-insights-linux-x64-*.tgz ../dist/linefold-insights-${{ inputs.version }}.tgz
+          npx linefold-insights --help
+          mkdir -p "$HOME/.claude/projects/p" && echo '{"timestamp":"2026-01-01T00:00:00Z","message":{"content":[{"type":"tool_result","is_error":true,"content":"zsh: command not found: timeout"}]}}' > "$HOME/.claude/projects/p/a.jsonl"
+          npx linefold-insights --days 100000
+      - name: Publish on npm
+        if: inputs.publish
+        run: |
+          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a > 11 || a === 11 && (b > 5 || b === 5 && c >= 1) ? 0 : 1)' "$(npm -v)" \
+            || npm install -g npm@^11.5.1
+          # the platform packages first: the launcher depends on them
+          for k in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64; do npm publish "dist/linefold-insights-$k-${{ inputs.version }}.tgz" --access public; done
+          npm publish "dist/linefold-insights-${{ inputs.version }}.tgz" --access public

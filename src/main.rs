@@ -5,7 +5,7 @@ mod store;
 use scan::Source;
 use std::{collections::{BTreeSet, HashMap}, fs, io::Write, path::PathBuf, process::Command, time::{Instant, SystemTime, UNIX_EPOCH}};
 
-pub fn home() -> PathBuf { PathBuf::from(std::env::var_os("HOME").expect("HOME is not set")) }
+pub fn home() -> PathBuf { PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).expect("HOME is not set")) }
 fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64 }
 
 /// A signature's short, stable id (FNV-1a)
