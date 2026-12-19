@@ -6,13 +6,13 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, fs, path::PathBuf, time::UNIX_EPOCH};
 
 #[derive(Serialize, Deserialize)]
-pub struct FileEntry { pub source: Source, pub len: u64, pub mtime: i64, pub offset: u64, pub occ: Vec<Occurrence> }
+pub struct FileEntry { pub source: Source, pub len: u64, pub mtime: i64, pub offset: u64, pub cwd: Option<String>, pub occ: Vec<Occurrence> }
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct Index { pub version: u32, pub files: HashMap<PathBuf, FileEntry> }
 
 // ponytail: bump when signature() changes meaning, so old occurrences are parsed again
-const INDEX_VERSION: u32 = 3;
+const INDEX_VERSION: u32 = 6;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Rule { pub id: String, pub sig: String, pub text: String, pub added: i64, pub file: PathBuf }
@@ -48,13 +48,15 @@ impl Index {
         }).collect();
         let n = jobs.len();
         let parsed: Vec<_> = jobs.into_par_iter().filter_map(|(path, source, len, mtime, resume)| {
-            let (occ, offset) = scan::parse_from(&path, source, resume).ok()?;
-            Some((path, source, len, mtime, resume, occ, offset))
+            let p = scan::parse_from(&path, source, resume).ok()?;
+            Some((path, source, len, mtime, resume, p))
         }).collect();
-        for (path, source, len, mtime, resume, occ, offset) in parsed {
-            let entry = self.files.entry(path).or_insert(FileEntry { source, len, mtime, offset: 0, occ: Vec::new() });
-            if resume == 0 { entry.occ.clear() }
-            entry.occ.extend(occ);
+        for (path, source, len, mtime, resume, p) in parsed {
+            let entry = self.files.entry(path).or_insert(FileEntry { source, len, mtime, offset: 0, cwd: None, occ: Vec::new() });
+            if resume == 0 { entry.occ.clear(); entry.cwd = None }
+            entry.occ.extend(p.occ);
+            if entry.cwd.is_none() { entry.cwd = p.cwd }
+            let offset = p.offset;
             (entry.len, entry.mtime, entry.offset) = (len, mtime, offset);
         }
         n

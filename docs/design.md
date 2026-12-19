@@ -27,7 +27,7 @@ The one idea: **a mistake your agent makes once, no agent makes again.** The CLI
 | 2 | Language | **Rust**, one static binary. | At 6.5 GB a month, parsing is the bottleneck. (An earlier estimate of "a few hundred MB" was wrong.) |
 | 3 | Where do findings come from? | **Error clustering, with no LLM**: failed tool calls, normalized into a signature and grouped. An LLM is used only by `explain`, to draft a rule's wording. | Keeps the main path instant, free, and private. The LLM writes words. It doesn't detect anything. |
 | 4 | Sources in v1 | Claude Code and Codex. Cursor comes next. | Both are append-only JSONL files. Cursor needs a SQLite reader and its schema is undocumented. |
-| 5 | Output | A terminal report. | Instant, nothing to open. An HTML or shareable card waits until the findings prove good enough to act on. |
+| 5 | Output | A terminal report; `--open` writes the same report as one self-contained HTML page (Linefold's report page: tokens, icons and Inter inlined, dark and light by the system's setting) and opens it. | Instant, nothing to open. An HTML or shareable card waits until the findings prove good enough to act on. |
 | 6 | Closing the loop | `apply <id> "rule"` appends to `./AGENTS.md` and makes sure `./CLAUDE.md` imports it (`@AGENTS.md`). | AGENTS.md is read by Codex, Cursor, and others. The import line covers Claude Code. |
 | 7 | Recurrence | Each rule remembers its signature and the time it was added. The report shows "N repeats since". | This is the outcome the product sells. Neither competitor shows it. |
 | 8 | Privacy | By default nothing leaves the machine: no network, no telemetry. `explain` sends at most 3 error samples to the user's own `claude` or `codex` CLI, and says so before it does. | Trust is the barrier to adoption for a tool that reads every session. Every claim here has to be literally true. |
@@ -39,7 +39,7 @@ The one idea: **a mistake your agent makes once, no agent makes again.** The CLI
 ## Deliberately not built yet
 
 - Cursor, Copilot, and Gemini sources.
-- HTML report, shareable card.
+- A shareable image card (the page's At a glance has a Copy summary for now).
 - The teammate invite and merge into a Linefold workspace (decision 11).
 - Semantic clustering (for example, two differently worded errors that are the same mistake). Normalization is lexical: paths,
   numbers, and ids get masked. Upgrade path: embeddings, or an LLM merge pass inside `explain`.

@@ -1,4 +1,6 @@
 // linefold-insights: the mistakes your coding agents keep repeating, across Claude Code and Codex, and the rules that stop them.
+mod html;
+mod icons;
 mod scan;
 mod store;
 
@@ -55,13 +57,14 @@ fn refreshed() -> (store::Index, usize) {
     (index, read)
 }
 
-fn report(days: i64) {
+fn report(days: i64, open: bool) {
     let t = Instant::now();
     let (index, read) = refreshed();
     let since = now() - days * 86400;
     let all = findings(&index, since);
     let rules = store::load_rules();
     let elapsed = t.elapsed().as_secs_f64();
+    if open { return open_html(&index, &all, &rules, days, since, elapsed) }
 
     let (mut claude, mut codex) = (0, 0);
     for e in index.files.values().filter(|e| e.mtime >= since) { if e.source == Source::ClaudeCode { claude += 1 } else { codex += 1 } }
@@ -87,8 +90,19 @@ fn report(days: i64) {
     println!("\x1b[2mYour teammates' agents probably repeat these too. Linefold shares one rule with the whole team: https://linefold.app\x1b[0m\n");
 }
 
-fn repeats_since(index: &store::Index, r: &store::Rule) -> usize {
-    index.files.values().flat_map(|e| &e.occ).filter(|o| o.sig == r.sig && o.ts > r.added).count()
+use html::repeats_since;
+
+/// Write the HTML report next to the index and open it in the browser
+fn open_html(index: &store::Index, findings: &[Finding], rules: &[store::Rule], days: i64, since: i64, elapsed: f64) {
+    let page = html::render(&html::Page { index, findings, rules, days, since, elapsed });
+    let path = store::dir().join("report.html");
+    if let Err(e) = fs::create_dir_all(store::dir()).and_then(|_| fs::write(&path, page)) { return eprintln!("could not write {}: {e}", path.display()) }
+    println!("{} repeated mistakes · {:.2}s · {}", thousands(findings.len()), elapsed, path.display());
+    if std::env::var_os("LINEFOLD_INSIGHTS_NO_OPEN").is_some() { return }
+    let opened = if cfg!(target_os = "macos") { Command::new("open").arg(&path).status() }
+        else if cfg!(windows) { Command::new("cmd").args(["/C", "start", ""]).arg(&path).status() }
+        else { Command::new("xdg-open").arg(&path).status() };
+    if opened.map(|s| !s.success()).unwrap_or(true) { eprintln!("Open it in your browser: {}", path.display()) }
 }
 
 fn find(id: &str) -> Option<Finding> {
@@ -151,6 +165,7 @@ fn apply(id: &str, text: &str) -> std::io::Result<()> {
 const HELP: &str = "linefold-insights: the mistakes your coding agents keep repeating, and the rules that stop them.
 
   linefold-insights [--days N]       report (last 30 days by default)
+  linefold-insights --open           the same report as a page in your browser
   linefold-insights explain <id>     draft a rule with your own claude or codex CLI
   linefold-insights apply <id> \"…\"   write the rule into ./AGENTS.md and track its repeats
 
@@ -164,8 +179,10 @@ fn main() {
         "explain" => explain(arg(1)),
         "apply" => if let Err(e) = apply(arg(1), &args.get(2..).unwrap_or(&[]).join(" ")) { eprintln!("apply failed: {e}"); std::process::exit(1) },
         "-h" | "--help" | "help" => println!("{HELP}"),
-        "--days" => report(arg(1).parse().unwrap_or(30)),
-        "" => report(30),
+        "" | "--days" | "--open" => {
+            let days = args.iter().position(|a| a == "--days").and_then(|i| args.get(i + 1)?.parse().ok()).unwrap_or(30);
+            report(days, args.iter().any(|a| a == "--open"))
+        }
         other => { eprintln!("Unknown command {other}.\n\n{HELP}"); std::process::exit(2) }
     }
 }

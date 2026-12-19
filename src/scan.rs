@@ -31,13 +31,16 @@ fn walk(dir: &Path, source: Source, out: &mut Vec<(PathBuf, Source)>) {
     }
 }
 
-/// Parse a file from `offset` to its last complete line: the occurrences found and the new offset
-pub fn parse_from(path: &Path, source: Source, offset: u64) -> std::io::Result<(Vec<Occurrence>, u64)> {
+pub struct Parsed { pub occ: Vec<Occurrence>, pub offset: u64, pub cwd: Option<String> }
+
+/// Parse a file from `offset` to its last complete line: the occurrences, the new offset, and the session's working folder
+/// (its first `"cwd"`, both sources write one)
+pub fn parse_from(path: &Path, source: Source, offset: u64) -> std::io::Result<Parsed> {
     let mut f = fs::File::open(path)?;
     f.seek(SeekFrom::Start(offset))?;
     let mut buf = Vec::new();
     f.read_to_end(&mut buf)?;
-    let Some(end) = memchr::memrchr(b'\n', &buf) else { return Ok((Vec::new(), offset)) };
+    let Some(end) = memchr::memrchr(b'\n', &buf) else { return Ok(Parsed { occ: Vec::new(), offset, cwd: None }) };
     let buf = &buf[..=end];
     let needle = match source { Source::ClaudeCode => &b"\"is_error\":true"[..], Source::Codex => &b"\"function_call_output\""[..] };
     let finder = memmem::Finder::new(needle);
@@ -47,10 +50,16 @@ pub fn parse_from(path: &Path, source: Source, offset: u64) -> std::io::Result<(
         let Ok(v) = serde_json::from_slice::<Value>(line) else { continue };
         let ts = v["timestamp"].as_str().and_then(iso_secs).unwrap_or(0);
         for text in match source { Source::ClaudeCode => claude_errors(&v), Source::Codex => codex_errors(&v) } {
-            if let Some(sig) = signature(&text) { out.push(Occurrence { sig, sample: cut(&text, 300), ts }) }
+            if let Some((sig, sample)) = analyse(&text) { out.push(Occurrence { sig, sample, ts }) }
         }
     }
-    Ok((out, offset + end as u64 + 1))
+    Ok(Parsed { occ: out, offset: offset + end as u64 + 1, cwd: first_cwd(buf) })
+}
+
+fn first_cwd(buf: &[u8]) -> Option<String> {
+    let at = memmem::find(buf, b"\"cwd\":\"")? + 7;
+    let len = memchr::memchr(b'"', &buf[at..])?;
+    String::from_utf8(buf[at..at + len].to_vec()).ok().filter(|c| !c.is_empty())
 }
 
 fn claude_errors(v: &Value) -> Vec<String> {
@@ -79,15 +88,24 @@ fn codex_errors(v: &Value) -> Vec<String> {
     vec![output.split_once("Output:\n").map(|(_, o)| o).unwrap_or("").to_string()]
 }
 
-/// The first line that says something, with paths, numbers and ids masked. None when there is nothing to match on.
-pub fn signature(text: &str) -> Option<String> {
+/// The error as a person reads it: a JSON error body's ({"error": "…"}) message, ANSI colours stripped
+pub fn readable(text: &str) -> String {
     let text = strip_ansi(text);
-    if text.starts_with("The user doesn't want to proceed") || text.contains("[Request interrupted by user") { return None }
-    // A JSON error body ({"error": "…"}): its message is the text
-    let text = match serde_json::from_str::<Value>(text.trim()) {
+    match serde_json::from_str::<Value>(text.trim()) {
         Ok(v) => [&v["error"]["message"], &v["error"], &v["message"]].iter().find_map(|x| x.as_str()).map(str::to_string).unwrap_or(text),
         Err(_) => text,
-    };
+    }
+}
+
+/// The first line that says something, with paths, numbers and ids masked. None when there is nothing to match on.
+#[cfg(test)]
+pub fn signature(text: &str) -> Option<String> { analyse(text).map(|(sig, _)| sig) }
+
+/// The signature and the line it came from as written (the example a report shows: the failure, not the command's whole output)
+pub fn analyse(text: &str) -> Option<(String, String)> {
+    let text = strip_ansi(text);
+    if text.starts_with("The user doesn't want to proceed") || text.contains("[Request interrupted by user") { return None }
+    let text = readable(&text);
     let raw: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with("Exit code")).collect();
     // A line ending in ":" ("Fix these and call it again:") reads with the line after it
     let lines: Vec<String> = raw.iter().enumerate().map(|(i, l)| match raw.get(i + 1) {
@@ -97,11 +115,12 @@ pub fn signature(text: &str) -> Option<String> {
     // A traceback's first line says nothing; its last line is the exception
     let candidates: Box<dyn Iterator<Item = &String>> =
         if lines.first().is_some_and(|l| l.starts_with("Traceback")) { Box::new(lines.iter().rev()) } else { Box::new(lines.iter()) };
-    let masked: Vec<String> = candidates.map(|l| l.split_whitespace().map(mask).collect::<Vec<_>>().join(" ")).filter(|s| says_something(s)).collect();
+    let masked: Vec<(String, &String)> = candidates.map(|l| (l.split_whitespace().map(mask).collect::<Vec<_>>().join(" "), l))
+        .filter(|(s, _)| says_something(s)).collect();
     // Prefer the line that names the failure ("Error: Cannot find module") over stack noise ("throw err;")
-    let named = masked.iter().find(|s| ["error", "not found", "no such", "denied", "failed", "cannot", "invalid", "refused", "timed out"]
+    let named = masked.iter().find(|(s, _)| ["error", "not found", "no such", "denied", "failed", "cannot", "invalid", "refused", "timed out"]
         .iter().any(|w| s.to_lowercase().contains(w)));
-    named.or(masked.first()).map(|s| cut(s, 120))
+    named.or(masked.first()).map(|(s, l)| (cut(s, 120), cut(l, 300)))
 }
 
 /// At least two words and some real letters once the masks are taken out (not "N", "<id>" or a bare file:line)
@@ -165,6 +184,7 @@ mod tests {
         assert_eq!(signature("cat: /Users/x/a.txt: No such file").unwrap(), "cat: <path>: No such file");
         assert_eq!(signature("session 8f3a9c2e-11 not found").unwrap(), "session <id> not found");
         assert_eq!(signature("Exit code 1"), None);
+        assert_eq!(analyse("Exit code 1\nok line\n(eval):cd:1: no such file or directory: app\nmore").unwrap().1, "(eval):cd:1: no such file or directory: app");
         assert_eq!(signature("The user doesn't want to proceed with this tool use."), None);
         assert_eq!(signature("\x1b[31merror\x1b[0m: bad thing"), Some("error: bad thing".into()));
         assert_eq!(signature("8f3a9c2e11\n42"), None);
@@ -185,5 +205,7 @@ mod tests {
         let ok = serde_json::json!({"payload": {"type": "function_call_output", "output": "Process exited with code 0\nOutput:\nhi"}});
         assert!(codex_errors(&ok).is_empty());
         assert_eq!(iso_secs("1970-01-02T00:00:01Z"), Some(86401));
+        assert_eq!(first_cwd(br#"{"a":1}
+{"cwd":"/Users/x/linear-re","b":2}"#).as_deref(), Some("/Users/x/linear-re"));
     }
 }
