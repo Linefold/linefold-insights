@@ -33,8 +33,8 @@ The one idea: **a mistake your agent makes once, no agent makes again.** The CLI
 | 8 | Privacy | By default nothing leaves the machine: no network, no telemetry. `explain` sends at most 3 error samples to the user's own `claude` or `codex` CLI, and says so before it does. | Trust is the barrier to adoption for a tool that reads every session. Every claim here has to be literally true. |
 | 9 | Name and place | `~/Documents/linefold-insights`, its own repository, MIT OR Apache-2.0 (the same as sedimentdb). Crate and binary are both `linefold-insights`. | Open source, kept separate from the core product's private repository. |
 | 10 | What counts as a finding | A signature seen in **2 or more sessions** in the window (30 days by default). Rejections ("the user doesn't want to proceed") and bare exit codes with no message don't count. | "Repeated" means across sessions, not retries inside one session. |
-| 12 | `npx` | **`@linefold/insights`**: a JS launcher whose optional dependencies are `@linefold/insights-<platform>-<arch>`, prebuilt binaries for darwin-arm64/x64, linux-x64/arm64 (musl) and win32-x64. Built and published by the manual `release` workflow. | One Rust codebase, the same speed, and `npx` works. Not a TypeScript port (two parsers, slower) or WASM (single-threaded). |
 | 11 | The bridge to Linefold | One footer line pointing to a team workspace. | **Open, and the user's call:** the invite flow from the earlier verdict (teammate's report merged into a workspace) isn't built. |
+| 12 | `npx` | **`@linefold/insights`**: a JS launcher whose optional dependencies are `@linefold/insights-<platform>-<arch>`, prebuilt binaries for darwin-arm64/x64, linux-x64/arm64 (musl) and win32-x64. Built and published by the manual `release` workflow. | One Rust codebase, the same speed, and `npx` works. Not a TypeScript port (two parsers, slower) or WASM (single-threaded). |
 
 ## Deliberately not built yet
 
