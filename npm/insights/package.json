@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "description": "The mistakes your coding agents keep repeating, across Claude Code and Codex, and the rules that stop them.",
   "license": "MIT OR Apache-2.0",
+  "homepage": "https://linefold.app/insights",
   "repository": { "type": "git", "url": "git+https://github.com/Linefold/linefold-insights.git" },
   "bin": { "linefold-insights": "bin/linefold-insights.js" },
   "files": ["bin"],

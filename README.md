@@ -1,28 +1,38 @@
-# linefold-insights
+# Linefold Insights
 
-The mistakes your coding agents keep repeating, across Claude Code and Codex, and the rules that stop them.
+Find the mistakes your Claude Code and Codex agents keep repeating, and turn each one into a rule they follow.
 
 ```sh
-npx @linefold/insights      # report: last 30 days (or npm i -g @linefold/insights, then linefold-insights)
-linefold-insights --open    # the report as an app in your browser: triage, filter, bulk-draft rules
-linefold-insights explain 9ab8a0                  # draft a rule with your own claude / codex CLI
-linefold-insights apply 9ab8a0 "Check pwd before cd into app/"   # writes ./AGENTS.md
+npx @linefold/insights
 ```
 
-- **Fast.** The first run reads every session file (7.7 GB in 0.9 s on an M3 Pro). After that it reads only the bytes added
-  since the last run (0.09 s).
-- **No model needed to find mistakes.** Failed tool calls are clustered by their error text, with paths, numbers, and ids masked.
-- **Closes the loop.** `apply` writes the rule into AGENTS.md, which Codex, Cursor, and others read, and adds an import of it
-  to CLAUDE.md for Claude Code. Later reports show how many times the mistake repeated after the rule was added.
-- **Private.** Nothing leaves your machine. The index lives in `~/.linefold-insights`. The only exception is `explain`, which
-  sends one finding's examples to the CLI you already use, and says so before it does.
+Run it where you use Claude Code or Codex. It reads the last 30 days of sessions on that machine and lists the failures that
+came back, most frequent first. [linefold.app/insights](https://linefold.app/insights)
 
-`--open` writes one self-contained HTML file (`~/.linefold-insights/report.html`) and opens it: the findings as Linefold's issue
-list, by priority, with filters, grouping, a details peek, and bulk select. Select the urgent ones and **Draft rules** copies a
-prompt for Claude Code or Codex that writes the rules and records them with `apply`. Keys: `j`/`k` move, `x` selects, `Space`
-opens details, `f` filters, `⌘A` selects all, `Esc` clears. It is built from Linefold's design system (tokens, icons, the Inter
-typeface, [OFL](ui/LICENSE-Inter.txt)) with no framework; `node ui/gen.mjs <linear-re>` refreshes them.
+## Fix a repeat
 
-Design and decisions: [docs/design.md](docs/design.md). Vocabulary: [CONTEXT.md](CONTEXT.md).
+```sh
+linefold-insights --open                         # the report in your browser: filter, triage, bulk-draft rules
+linefold-insights explain 9ab8a0                 # draft a rule with your own claude or codex CLI
+linefold-insights apply 9ab8a0 "Check pwd before cd into app/"   # writes it into ./AGENTS.md
+linefold-insights --days 90                      # look further back
+```
 
-Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
+`apply` writes the rule into `AGENTS.md`, which Codex and Cursor read, and imports that file from `CLAUDE.md` for Claude Code.
+Later reports count how often the mistake came back after the rule was added.
+
+`linefold-insights` is on your PATH after `npm i -g @linefold/insights`. Before that, prefix commands with `npx @linefold/insights`.
+
+## Why trust it
+
+- **Nothing leaves your machine.** No network, no telemetry. The only exception is `explain`, which sends one finding's
+  examples to the `claude` or `codex` CLI you already use, and tells you before it does.
+- **No model in the loop.** Failed tool calls are grouped by their error text, with paths, numbers and ids masked.
+- **Fast.** The first run read 7.7 GB of sessions in 0.9 s on an M3 Pro. Later runs read only what's new (0.09 s).
+
+It reads `~/.claude/projects` and `~/.codex/sessions` and keeps its index in `~/.linefold-insights`. It runs on macOS and Linux
+(arm64 and x64) and Windows (x64), with Node 18 or newer.
+
+Free and open source, under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The report's typeface is
+Inter, under the [OFL](ui/LICENSE-Inter.txt). Working on it: [CONTRIBUTING.md](CONTRIBUTING.md), [docs/design.md](docs/design.md),
+[CONTEXT.md](CONTEXT.md).
