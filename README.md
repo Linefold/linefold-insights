@@ -19,7 +19,8 @@ linefold-insights --days 90                      # look further back
 ```
 
 `apply` writes the rule into `AGENTS.md`, which Codex and Cursor read, and imports that file from `CLAUDE.md` for Claude Code.
-Later reports count how often the mistake came back after the rule was added.
+Later reports count how often the mistake came back after the rule was added. If it keeps coming back, `apply` a better rule: it
+replaces the first one.
 
 `linefold-insights` is on your PATH after `npm i -g @linefold/insights`. Before that, prefix commands with `npx @linefold/insights`.
 

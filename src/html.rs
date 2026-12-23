@@ -1,5 +1,5 @@
 // The HTML report: one self-contained file. Rust works out the data (each mistake's priority, status, activity, projects,
-// tools) and embeds it as JSON; ui/app.js draws Linefold's issue list from it (grouping, filters, bulk select, the peek),
+// tools) and embeds it as JSON; ui/app.js draws the page from it (groups, filter, selection, the open mistake),
 // styled by ui/app.css on the design system's tokens. Font, styles, icons and script are all inlined: the file is the app.
 use crate::{now, store, Finding};
 use serde::Serialize;
@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 const CSS: &str = concat!(include_str!("../ui/tokens.css"), include_str!("../ui/app.css"));
 const JS: &str = concat!(include_str!("../ui/icons.js"), include_str!("../ui/app.js"));
+/// In <head>, so the page never flashes the other theme; ui/app.js has the button that changes it
+const THEME: &str = r#"(()=>{let t;try{t=localStorage.getItem("linefold-insights:theme")}catch{}document.documentElement.dataset.theme=t==="light"||t==="dark"?t:matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"})()"#;
 const INTER: &[u8] = include_bytes!("../ui/InterVariable.woff2");
 const DAY: i64 = 86400;
 
@@ -88,7 +90,7 @@ pub fn render(p: &Page) -> String {
     // '<' as \u003c: the JSON can never close its <script>
     let json = serde_json::to_string(&data).expect("data serializes").replace('<', "\\u003c");
     format!(r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Insights · Linefold</title><style>{css}</style></head><body><div id="app"></div><noscript>This report needs JavaScript.</noscript>
+<title>Insights · Linefold</title><script>{THEME}</script><style>{css}</style></head><body><div id="app"></div><noscript>This report needs JavaScript.</noscript>
 <script type="application/json" id="data">{json}</script><script>{JS}</script></body></html>"#, css = CSS.replace("__INTER__", &base64(INTER)))
 }
 
