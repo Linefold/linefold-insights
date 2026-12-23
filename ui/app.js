@@ -28,6 +28,17 @@
     return `<span class="flag">${days < 1 ? "Rule just added" : `0 repeats in ${plural(days, "day")}`}</span>`;
   }
 
+  // ── pills: only under More details, where they tell values apart at a glance ──
+  const AGENT = { "Claude Code": I.CodingToolClaude, "Codex": I.CodingToolCodex, "Cursor": I.CodingToolCursor };
+  const pill = (icon, text, n) => `<span class="pill" ${n ? `title="${plural(n, "session")}"` : ""}>${icon}<span>${esc(text)}</span>${n ? `<span class="n">${num(n)}</span>` : ""}</span>`;
+  /** The first few, then "+N" with the rest in its tooltip */
+  const pills = (xs, icon) => { const rest = xs.slice(6); return xs.slice(0, 6).map(([name, n]) => pill(icon(name), name, n)).join("") + (rest.length ? `<span class="pill" title="${esc(rest.map(([name, n]) => `${name}: ${plural(n, "session")}`).join("\n"))}">+${rest.length}</span>` : ""); };
+  /** Linefold's status icon: a dashed ring, a ring, or a disc with its glyph cut out */
+  function status(f) {
+    const [name, color, glyph] = f.status === "ruled" ? ["Rule added", "--color-control-primary", I.PATH_COMPLETED] : f.status === "new" ? ["New", "--color-orange-base", I.PATH_TRIAGE] : f.last < WEEK ? ["Quiet", "--color-label-muted"] : ["Repeating", "--color-label-base"];
+    return pill(`<svg class="icon" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="color:var(${color})">${glyph ? `<path fill-rule="evenodd" d="M7 0a7 7 0 1 1 0 14A7 7 0 0 1 7 0Z ${glyph}"/>` : `<circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" ${name === "Quiet" ? 'stroke-dasharray="1.4 1.74" stroke-dashoffset=".65"' : ""}/>`}</svg>`, name);
+  }
+
   // ── views, groups, filters ──
   /** `share`: the least a mistake in the group broke; the thresholds are priority() in src/html.rs */
   const PRIORITY = { 1: { name: "Urgent", icon: I.UrgentPriority, share: "1%" }, 2: { name: "High", icon: I.HighPriority, share: "0.3%" }, 3: { name: "Medium", icon: I.MediumPriority, share: "0.1%" }, 4: { name: "Low", icon: I.LowPriority } };
@@ -88,17 +99,21 @@
   const code = (text, copyable) => `<div class="code"><pre>${esc(text)}</pre>${copyable ? `<button type="button" data-act="copy" data-copy="${esc(copyable)}" aria-label="Copy the command" title="Copy">${I.Copy}</button>` : ""}</div>`;
 
   function detail(f) {
-    const r = f.rule, max = Math.max(1, ...f.perDay), first = NOW - (f.perDay.length - 1) * DAY, list = xs => xs.map(([n, k]) => `${esc(n)} ${num(k)}`).join(", ");
-    const happened = `Happened ${plural(f.count, "time")} across ${num(f.sessions)} of ${plural(D.sessions, "session")}`;
+    const r = f.rule, max = Math.max(1, ...f.perDay), first = NOW - (f.perDay.length - 1) * DAY, P = PRIORITY[f.priority];
+    const happened = `${plural(f.count, "time")} in ${num(f.sessions)} of ${plural(D.sessions, "session")}`;
     return `<div class="detail" id="d-${f.id}">${f.samples.length ? code(f.samples[0]) : ""}
-      <p>${f.status === "ruled" ? `${happened}, all before the rule. Last seen ${day(f.last)}.` : `${happened}. First seen ${day(f.firstEver)}, last seen ${day(f.last)}.`}</p>
+      <p>${f.status === "ruled" ? `${happened}, all before the rule. Last seen ${day(f.last)}.` : `${happened}. Last seen ${day(f.last)}.`}</p>
       ${r ? `<div class="rule"><span>${failed(f) ? `This rule isn’t holding. Added ${date(r.added)}, ${plural(r.repeats, "repeat")} since.` : `Rule added ${date(r.added)} to ${esc(r.file)}`}</span><p>“${esc(r.text)}”</p></div>` : ""}
       <div class="actions">${f.status === "ruled" ? "" : btn(r ? "Copy prompt for a better rule" : "Copy rule prompt", "prompt-one", "primary")}
         ${btn(`${S.more ? "Fewer" : "More"} details${I.ChevronRight}`, "more", `opens ${f.status === "ruled" ? "secondary" : ""}`, `aria-expanded="${S.more}"`)}</div>
-      ${S.more ? `<div class="more"><section><h4>Sessions per day</h4>
+      ${S.more ? `<div class="more">
+        <dl><dt>Status</dt><dd>${status(f)}${pill(`<span class="pri" ${f.priority === 1 ? "data-urgent" : ""}>${P.icon}</span>`, P.name)}</dd>
+          <dt>Agents</dt><dd>${pills(f.sources, n => AGENT[n] || I.AIAgents)}</dd>
+          ${f.projects.length ? `<dt>Projects</dt><dd>${pills(f.projects, () => I.FolderClosed)}</dd>` : ""}
+          <dt>First seen</dt><dd>${day(f.firstEver).replace(/^./, c => c.toUpperCase())}</dd></dl>
+        <section><h4>Sessions per day</h4>
           <div class="chart" role="img" aria-label="Sessions per day over the last ${D.days} days, ${max} at most">${f.perDay.map((n, i) => `<span ${n ? `style="height:${Math.max(10, n / max * 100)}%"` : ""} title="${date(first + i * DAY)}: ${plural(n, "session")}"></span>`).join("")}</div>
           <div class="axis"><span>${date(first)}</span><span>Today</span></div></section>
-        <dl>${f.projects.length ? `<dt>Projects</dt><dd>${list(f.projects)}</dd>` : ""}<dt>Agents</dt><dd>${list(f.sources)}</dd></dl>
         ${f.samples.length > 1 ? `<section><h4>More examples</h4>${f.samples.slice(1).map(s => code(s)).join("")}</section>` : ""}
         ${f.status === "ruled" ? "" : `<section><h4>Write the rule yourself</h4>${code(`linefold-insights apply ${f.id} "…"`, `linefold-insights apply ${f.id} ""`)}</section>`}</div>` : ""}</div>`;
   }
