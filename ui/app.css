@@ -129,8 +129,13 @@ input[type="checkbox"]:checked::after { content: ""; width: 7px; height: 4px; ma
 .chart span { flex: 1; min-width: 0; height: 2px; border-radius: 2px; background: var(--color-bg-border-thin); }
 .chart span[style] { background: var(--bar); }
 .axis { display: flex; justify-content: space-between; }
-.more dl { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px 16px; line-height: 20px; }
-.more dd { overflow-wrap: anywhere; }
+.more dl { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px 16px; }
+.more dt, .more dd { line-height: 24px; }
+.more dd { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 24px; padding: 0 10px 0 8px; border-radius: 12px; background: var(--color-control-secondary); box-shadow: 0 0 0 1px var(--color-bg-border-alpha-thin); font-size: .75rem; font-weight: 500; white-space: nowrap; }
+.pill .icon { width: 14px; height: 14px; }
+.pill > span:not(.pri, .n) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pill .n { font-weight: 400; }
 
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 20px 16px; }
 .empty p { max-width: 520px; font-size: .875rem; line-height: 21px; text-wrap: pretty; }

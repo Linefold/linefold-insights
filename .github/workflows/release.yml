@@ -3,7 +3,7 @@
 #   gh workflow run release -R Linefold/linefold-insights -f version=0.1.0                  # build + pack + test, publish nothing
 #   gh workflow run release -R Linefold/linefold-insights -f version=0.1.0 -f publish=true  # …and publish on npm
 # Published by npm's trusted publishing (OIDC: this workflow is each package's trusted publisher on npmjs.com; no token
-# secret), as @linefold/cli is. The repository is private, so npm makes no provenance statement.
+# secret), as @linefold/cli is. That works only for a package that exists: its first version is published by hand (npm login).
 name: release
 
 on:
