@@ -21,26 +21,24 @@
   --color-label-title: lch(100% 0 272 / 1);
   --color-orange-base: lch(66% 80 48);
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --color-bg-base: lch(97.94% 0.5 282);
-    --color-bg-base-hover: lch(94.44% 0.5 282 / 1);
-    --color-bg-border-alpha-thin: lch(0% 0 0 / 0.09);
-    --color-bg-border-faint-thin: lch(89.84% 0 282 / 1);
-    --color-bg-border-strong: lch(52.04% 0 282 / 1);
-    --color-bg-border-thin: lch(89.84% 0 282 / 1);
-    --color-bg-focus: lch(92.94% 0.5 282 / 1);
-    --color-bg-selected: lch(92.254% 5.903 282.518 / 1);
-    --color-bg-sub: lch(94.44% 0.5 282 / 1);
-    --color-control-primary: lch(53% 52.26 286.91);
-    --color-control-primary-label: lch(100% 5 286.91 / 1);
-    --color-control-secondary: lch(99.997% 0.5 282 / 1);
-    --color-control-tertiary: lch(99.997% 0.5 282 / 1);
-    --color-control-tertiary-selected: lch(93.483% 0.5 282 / 1);
-    --color-label-base: lch(19.588% 1.25 282 / 1);
-    --color-label-faint: lch(64.64% 1.25 282 / 1);
-    --color-label-muted: lch(39.176% 1.25 282 / 1);
-    --color-label-title: lch(9.794% 0 282 / 1);
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg-base: lch(97.94% 0.5 282);
+  --color-bg-base-hover: lch(94.44% 0.5 282 / 1);
+  --color-bg-border-alpha-thin: lch(0% 0 0 / 0.09);
+  --color-bg-border-faint-thin: lch(89.84% 0 282 / 1);
+  --color-bg-border-strong: lch(52.04% 0 282 / 1);
+  --color-bg-border-thin: lch(89.84% 0 282 / 1);
+  --color-bg-focus: lch(92.94% 0.5 282 / 1);
+  --color-bg-selected: lch(92.254% 5.903 282.518 / 1);
+  --color-bg-sub: lch(94.44% 0.5 282 / 1);
+  --color-control-primary: lch(53% 52.26 286.91);
+  --color-control-primary-label: lch(100% 5 286.91 / 1);
+  --color-control-secondary: lch(99.997% 0.5 282 / 1);
+  --color-control-tertiary: lch(99.997% 0.5 282 / 1);
+  --color-control-tertiary-selected: lch(93.483% 0.5 282 / 1);
+  --color-label-base: lch(19.588% 1.25 282 / 1);
+  --color-label-faint: lch(64.64% 1.25 282 / 1);
+  --color-label-muted: lch(39.176% 1.25 282 / 1);
+  --color-label-title: lch(9.794% 0 282 / 1);
 }

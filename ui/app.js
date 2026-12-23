@@ -72,7 +72,7 @@
   }
 
   // ── the page ──
-  document.getElementById("app").innerHTML = `<header class="brand">${I.Linefold}<span>Insights</span><a href="https://linefold.app" target="_blank" rel="noopener">Open Linefold${I.ArrowUpRight}</a></header>
+  document.getElementById("app").innerHTML = `<header class="brand">${I.Linefold}<span>Insights</span><button type="button" class="btn x" data-act="theme"></button><a href="https://linefold.app" target="_blank" rel="noopener">Open Linefold${I.ArrowUpRight}</a></header>
     <main><h1></h1><p class="sub"></p>
       <div class="views"><nav class="tabs" aria-label="Views"></nav>
         <div class="filter"><button type="button" class="tab" data-act="filter" aria-haspopup="dialog" aria-expanded="false"></button><button type="button" class="tab x" data-act="clear-filter" aria-label="Clear the filter">${I.CloseTab}</button>
@@ -166,6 +166,21 @@
     const after = top(); if (before !== undefined && after !== undefined) scrollBy(0, after - before);
   }
 
+  // ── light and dark: the system's, until someone picks the other one ──
+  const THEME = "linefold-insights:theme", system = matchMedia("(prefers-color-scheme: light)"), root = document.documentElement;
+  const systemTheme = () => system.matches ? "light" : "dark";
+  function setTheme(theme) {
+    root.dataset.theme = theme;
+    const other = theme === "light" ? "dark" : "light", b = $('[data-act="theme"]');
+    b.innerHTML = other === "light" ? I.Sun : I.Moon; b.title = `Switch to ${other} mode`; b.setAttribute("aria-label", b.title);
+  }
+  function switchTheme() {
+    const theme = root.dataset.theme === "light" ? "dark" : "light"; setTheme(theme);
+    try { if (theme === systemTheme()) localStorage.removeItem(THEME); else localStorage.setItem(THEME, theme); } catch { /* private mode */ }
+  }
+  system.addEventListener("change", () => { let picked; try { picked = localStorage.getItem(THEME); } catch { /* private mode */ } if (!picked) setTheme(systemTheme()); });
+  setTheme(root.dataset.theme); // set in <head>, by src/html.rs
+
   // ── the filter ──
   function renderOptions() {
     menuEl.querySelector("select").value = S.group;
@@ -220,6 +235,7 @@
     S.anchor = id; render();
   }
   const ACTS = {
+    theme: switchTheme,
     filter: () => toggleMenu(menuEl.hidden, true),
     "clear-filter": () => { S.project = []; S.agent = []; S.text = ""; menuEl.querySelector("input").value = ""; save(); render(); filterBtn.focus(); },
     quiet: () => { S.tab = "quiet"; save(); render(); },
