@@ -1,5 +1,5 @@
 // The HTML report: one self-contained file. Rust works out the data (each mistake's priority, status, activity, projects,
-// tools) and embeds it as JSON; ui/app.js draws Linefold's issue list from it (grouping, filters, bulk select, the peek),
+// tools) and embeds it as JSON; ui/app.js draws the page from it (groups, filter, selection, the open mistake),
 // styled by ui/app.css on the design system's tokens. Font, styles, icons and script are all inlined: the file is the app.
 use crate::{now, store, Finding};
 use serde::Serialize;

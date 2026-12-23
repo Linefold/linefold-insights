@@ -142,12 +142,29 @@ fn which(bin: &str) -> bool {
 
 const SECTION: &str = "## Learned from repeated mistakes";
 
+/// The file with the rule's line changed; None when the line is not there (edited or removed by hand)
+fn replace_rule(content: &str, old: &str, new: &str) -> Option<String> {
+    let line = format!("- {old}\n");
+    let at = if content.starts_with(&line) { 0 } else { content.find(&format!("\n{line}"))? + 1 };
+    Some(format!("{}- {new}\n{}", &content[..at], &content[at + line.len()..]))
+}
+
 fn apply(id: &str, text: &str) -> std::io::Result<()> {
     let Some(f) = find(id) else { eprintln!("No finding {id}. Run linefold-insights to see the ids."); return Ok(()) };
     let text = text.trim();
     if text.is_empty() { eprintln!("Give the rule's text: linefold-insights apply {id} \"…\" (or draft one with explain {id})"); return Ok(()) }
     let mut rules = store::load_rules();
-    if rules.iter().any(|r| r.sig == f.sig) { eprintln!("Finding {id} already has a rule."); return Ok(()) }
+
+    // It has a rule: the new one takes its line, and repeats are counted from now
+    if let Some(r) = rules.iter_mut().find(|r| r.sig == f.sig) {
+        let Some(new) = fs::read_to_string(&r.file).ok().and_then(|c| replace_rule(&c, &r.text, text)) else {
+            return Err(std::io::Error::other(format!("could not find its current rule in {}. Put this line back and try again:\n  - {}", r.file.display(), r.text)))
+        };
+        fs::write(&r.file, new)?;
+        println!("Replaced in {}:\n  - {text}\nThe next runs show how often it repeats from now on.", r.file.display());
+        (r.text, r.added) = (text.to_string(), now());
+        return store::save_rules(&rules);
+    }
 
     let agents = PathBuf::from("AGENTS.md");
     let existing = fs::read_to_string(&agents).unwrap_or_default();
@@ -175,6 +192,7 @@ const HELP: &str = "linefold-insights: the mistakes your coding agents keep repe
   linefold-insights --open           the same report as a page in your browser
   linefold-insights explain <id>     draft a rule with your own claude or codex CLI
   linefold-insights apply <id> \"…\"   write the rule into ./AGENTS.md and track its repeats
+                                     (again for the same id: replace its rule)
 
 Reads ~/.claude/projects and ~/.codex/sessions. Keeps its index in ~/.linefold-insights. Nothing leaves your machine,
 except explain, which sends one finding's examples to the CLI you already use.";
@@ -191,5 +209,16 @@ fn main() {
             report(days, args.iter().any(|a| a == "--open"))
         }
         other => { eprintln!("Unknown command {other}.\n\n{HELP}"); std::process::exit(2) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::replace_rule;
+    #[test]
+    fn replaces_only_the_rules_own_line() {
+        assert_eq!(replace_rule("# A\n\n- Use pnpm\n- Use pnpm always\n", "Use pnpm", "Run pnpm i").unwrap(), "# A\n\n- Run pnpm i\n- Use pnpm always\n");
+        assert_eq!(replace_rule("- a\n", "a", "b").unwrap(), "- b\n");
+        assert_eq!(replace_rule("# A\n- edited by hand\n", "a", "b"), None);
     }
 }
