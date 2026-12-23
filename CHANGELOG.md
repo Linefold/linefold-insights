@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.1
 
 - First version. Reads Claude Code and Codex sessions, clusters failed tool calls into findings, and drafts rules with
   `explain`. `apply` writes a rule into AGENTS.md (imported from CLAUDE.md) and tracks how often the mistake repeats
